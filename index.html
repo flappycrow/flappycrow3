@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Crow - الغراب الطائر</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0f0e1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+        .game-wrapper {
+            background: #1a1a2e;
+            padding: 20px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 400px;
+            height: 600px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, #ff6b35, #ff4500, #8b0000);
+            box-shadow: inset 0 0 30px rgba(255,0,0,0.4);
+            cursor: pointer;
+            animation: bgPulse 3s infinite;
+        }
+        @keyframes bgPulse {
+            0%, 100% { box-shadow: inset 0 0 30px rgba(255,0,0,0.4); }
+            50% { box-shadow: inset 0 0 60px rgba(255,100,0,0.8); }
+        }
+        .info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 14px;
+            color: #eee;
+            font-weight: bold;
+            padding: 0 6px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .score-box {
+            background: #0f3460;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-size: 1.2rem;
+            border: 1px solid #a8d8ea;
+            color: #e0f2fe;
+        }
+        .coins-display {
+            background: #f39c12;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-size: 1.1rem;
+            border: 1px solid #f1c40f;
+            color: #fff;
+        }
+        .info-buttons {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .restart-btn {
+            background: #e94560;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 0 #a02040;
+        }
+        .restart-btn:hover {
+            background: #ff6b81;
+            transform: scale(1.02);
+        }
+        .restart-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #a02040;
+        }
+        .back-btn {
+            background: #3498db;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 0 #1a6a8a;
+        }
+        .back-btn:hover {
+            background: #5baddb;
+            transform: scale(1.02);
+        }
+        .back-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #1a6a8a;
+        }
+        .hint {
+            color: #a8d8ea;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .music-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #f1c40f;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            z-index: 200;
+            transition: 0.3s;
+            box-shadow: 0 5px 20px rgba(241, 196, 15, 0.3);
+        }
+        .music-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 30px rgba(241, 196, 15, 0.6);
+        }
+        .music-btn.playing {
+            border-color: #2ecc71;
+            box-shadow: 0 5px 20px rgba(46, 204, 113, 0.3);
+        }
+
+        .overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            bottom: 20px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 30px;
+            overflow: hidden;
+            background: rgba(20, 10, 40, 0.92);
+        }
+        .overlay.hidden {
+            display: none;
+        }
+
+        .fire-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+        .fire-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: radial-gradient(circle, #ff6b35, #ff4500, transparent);
+            border-radius: 50%;
+            animation: fireRise linear infinite;
+            box-shadow: 0 0 10px rgba(255, 100, 0, 0.5);
+        }
+        @keyframes fireRise {
+            0% {
+                transform: translateY(100%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100%) scale(0);
+                opacity: 0;
+            }
+        }
+
+        .overlay-content {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+        }
+
+        .character-container {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            margin-bottom: 5px;
+            animation: floatCharacter 2s ease-in-out infinite;
+        }
+        @keyframes floatCharacter {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .character {
+            width: 100px;
+            height: 100px;
+            position: relative;
+            transition: all 0.4s ease;
+        }
+        .character svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 20px rgba(255, 100, 0, 0.5));
+        }
+        .character .eye {
+            transition: all 0.4s ease;
+        }
+        .character .mouth {
+            transition: all 0.4s ease;
+        }
+        .character .eyebrow {
+            transition: all 0.4s ease;
+        }
+        .character .wing {
+            transition: all 0.4s ease;
+        }
+        .character.evil .eye {
+            transform: scale(0.9);
+        }
+        .character.evil .eyebrow {
+            transform: translateY(-3px) rotate(-5deg);
+        }
+        .character.evil .mouth {
+            transform: scaleX(1.2) scaleY(1.1);
+        }
+
+        .speech-bubble {
+            background: rgba(255, 255, 255, 0.95);
+            color: #1a1a2e;
+            padding: 12px 20px;
+            border-radius: 18px;
+            font-size: 1rem;
+            font-weight: bold;
+            max-width: 300px;
+            text-align: center;
+            position: relative;
+            margin: 8px 0 12px 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            animation: bubblePop 0.3s ease;
+            z-index: 5;
+            border: 2px solid #ff6b35;
+        }
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-bottom: 12px solid rgba(255, 255, 255, 0.95);
+        }
+        .speech-bubble .speaker {
+            color: #ff6b35;
+            font-size: 0.8rem;
+            display: block;
+            margin-bottom: 3px;
+        }
+        @keyframes bubblePop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .btn-ok {
+            background: #ff6b35;
+            color: #fff;
+            border: none;
+            padding: 8px 35px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 4px 0 #cc4400;
+            margin-top: 5px;
+            z-index: 5;
+            position: relative;
+        }
+        .btn-ok:hover {
+            transform: scale(1.05);
+            background: #ff8555;
+        }
+        .btn-ok:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #cc4400;
+        }
+
+        #loginSection h1 {
+            color: #fff;
+            font-size: 2.5rem;
+            margin-bottom: 5px;
+            text-shadow: 0 0 30px rgba(255, 100, 0, 0.5);
+        }
+        #loginSection .subtitle {
+            color: #ffb088;
+            font-size: 1rem;
+            margin-bottom: 20px;
+        }
+        .btn-google {
+            background: #fff;
+            color: #333;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 5px 0;
+            width: 220px;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-google:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 100, 0, 0.3);
+        }
+        .btn-guest {
+            background: transparent;
+            color: #ffb088;
+            border: 2px solid #ff6b35;
+            padding: 8px 25px;
+            border-radius: 40px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin: 5px 0;
+            width: 220px;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-guest:hover {
+            background: rgba(255, 100, 0, 0.1);
+            transform: scale(1.05);
+        }
+        .divider {
+            color: #8866aa;
+            margin: 8px 0;
+            font-size: 0.85rem;
+        }
+
+        #startSection .user-info {
+            color: #ffb088;
+            font-size: 0.9rem;
+            margin-bottom: 3px;
+            text-align: center;
+        }
+        #startSection .user-info img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+            border: 2px solid #ff6b35;
+        }
+        #startSection .user-info .name {
+            color: #fff;
+            font-size: 1rem;
+        }
+        .btn-start {
+            background: #ff6b35;
+            color: #fff;
+            border: none;
+            padding: 16px 60px;
+            border-radius: 60px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 8px 0 #cc4400;
+            margin: 8px 0;
+            letter-spacing: 3px;
+            animation: pulse 2s infinite;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-start:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 0 #cc4400, 0 0 50px rgba(255, 100, 0, 0.4);
+        }
+        .btn-start:active {
+            transform: translateY(8px);
+            box-shadow: 0 0px 0 #cc4400;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 8px 0 #cc4400, 0 0 20px rgba(255, 100, 0, 0.2); }
+            50% { box-shadow: 0 8px 0 #cc4400, 0 0 40px rgba(255, 100, 0, 0.5); }
+            100% { box-shadow: 0 8px 0 #cc4400, 0 0 20px rgba(255, 100, 0, 0.2); }
+        }
+        .btn-logout-small {
+            background: transparent;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 5px;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-logout-small:hover {
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .btn-shop {
+            background: #8a6ac8;
+            color: #fff;
+            border: none;
+            padding: 10px 40px;
+            border-radius: 40px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 4px 0 #5a3a8a;
+            margin: 5px 0;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-shop:hover {
+            transform: scale(1.05);
+            background: #9a7ad8;
+        }
+        .btn-shop:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #5a3a8a;
+        }
+
+        .shop-modal {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            bottom: 20px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            z-index: 20;
+            padding: 20px;
+            background: rgba(10, 5, 25, 0.95);
+            backdrop-filter: blur(15px);
+            border: 2px solid #ff6b35;
+        }
+        .shop-modal.hidden {
+            display: none;
+        }
+        .shop-modal .shop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 340px;
+            margin-bottom: 10px;
+        }
+        .shop-modal .shop-header h2 {
+            color: #f1c40f;
+            font-size: 1.5rem;
+        }
+        .shop-modal .shop-header .btn-close-shop {
+            background: #e74c3c;
+            color: #fff;
+            border: none;
+            padding: 6px 18px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .shop-modal .shop-header .btn-close-shop:hover {
+            transform: scale(1.05);
+        }
+        .shop-modal .shop-coins {
+            color: #f1c40f;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+        .shop-modal .shop-items {
+            width: 100%;
+            max-width: 340px;
+            max-height: 350px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+        .shop-modal .shop-items::-webkit-scrollbar {
+            width: 4px;
+        }
+        .shop-modal .shop-items::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+        .shop-modal .shop-items::-webkit-scrollbar-thumb {
+            background: #ff6b35;
+            border-radius: 10px;
+        }
+        .shop-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.05);
+            padding: 6px 12px;
+            border-radius: 12px;
+            margin-bottom: 5px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: 0.3s;
+        }
+        .shop-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        .shop-item .bird-preview {
+            width: 35px;
+            height: 35px;
+        }
+        .shop-item .bird-preview svg {
+            width: 100%;
+            height: 100%;
+        }
+        .shop-item .bird-name {
+            color: #fff;
+            font-size: 0.75rem;
+            flex: 1;
+            margin-left: 8px;
+        }
+        .shop-item .bird-price {
+            color: #f1c40f;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .shop-item .bird-reward {
+            color: #2ecc71;
+            font-size: 0.65rem;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .shop-item .btn-buy {
+            background: #2ecc71;
+            border: none;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: bold;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .shop-item .btn-buy:hover {
+            transform: scale(1.05);
+        }
+        .shop-item .btn-buy:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .shop-item .btn-buy.owned {
+            background: #3498db;
+        }
+        .shop-item .btn-buy.selected {
+            background: #f39c12;
+        }
+        .shop-item .btn-buy.selected::after {
+            content: ' ✓';
+        }
+
+        #levelsSection .menu-title {
+            color: #fff;
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255, 100, 0, 0.3);
+        }
+        #levelsSection .subtitle {
+            color: #ffb088;
+            font-size: 0.95rem;
+            margin-bottom: 15px;
+        }
+        .level-buttons {
+            display: flex;
+            gap: 12px;
+            margin: 8px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-level {
+            padding: 12px 30px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            transition: 0.3s;
+            min-width: 100px;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-level.easy {
+            background: #2ecc71;
+            color: #fff;
+            box-shadow: 0 5px 0 #1a8a4a;
+        }
+        .btn-level.easy:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 5px 0 #1a8a4a, 0 0 30px rgba(46, 204, 113, 0.3);
+        }
+        .btn-level.medium {
+            background: #f39c12;
+            color: #fff;
+            box-shadow: 0 5px 0 #c07a0a;
+        }
+        .btn-level.medium:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 5px 0 #c07a0a, 0 0 30px rgba(243, 156, 18, 0.3);
+        }
+        .btn-level.hard {
+            background: #e74c3c;
+            color: #fff;
+            box-shadow: 0 5px 0 #a93226;
+        }
+        .btn-level.hard:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 5px 0 #a93226, 0 0 30px rgba(231, 76, 60, 0.3);
+        }
+        .btn-level:active {
+            transform: translateY(5px);
+            box-shadow: 0 0px 0 currentColor;
+        }
+        .btn-back {
+            background: transparent;
+            color: #ffb088;
+            border: 1px solid #ff6b35;
+            padding: 6px 20px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+            position: relative;
+            z-index: 2;
+        }
+        .btn-back:hover {
+            background: rgba(255, 100, 0, 0.1);
+        }
+
+        .save-indicator {
+            color: #2ecc71;
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 3px;
+        }
+
+        @media (max-width: 450px) {
+            canvas {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 2/3;
+            }
+            .game-wrapper {
+                padding: 12px;
+                width: 96%;
+            }
+            #loginSection h1 {
+                font-size: 2rem;
+            }
+            .btn-start {
+                padding: 14px 40px;
+                font-size: 1.5rem;
+            }
+            .btn-level {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+                min-width: 80px;
+            }
+            .btn-google, .btn-guest {
+                width: 180px;
+                font-size: 0.85rem;
+            }
+            .info {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+            }
+            .info-buttons {
+                justify-content: center;
+            }
+            .character-container {
+                width: 70px;
+                height: 70px;
+            }
+            .character {
+                width: 70px;
+                height: 70px;
+            }
+            .speech-bubble {
+                font-size: 0.85rem;
+                padding: 10px 15px;
+                max-width: 220px;
+            }
+            .shop-modal .shop-items {
+                max-height: 250px;
+            }
+            .shop-item .bird-preview {
+                width: 28px;
+                height: 28px;
+            }
+            .shop-item .bird-name {
+                font-size: 0.65rem;
+            }
+            .shop-item .bird-price {
+                font-size: 0.6rem;
+            }
+            .shop-item .bird-reward {
+                font-size: 0.55rem;
+            }
+            .shop-item .btn-buy {
+                font-size: 0.55rem;
+                padding: 2px 8px;
+            }
+            .music-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 1.2rem;
+                bottom: 10px;
+                left: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="music-btn playing" id="musicBtn" title="تشغيل/إيقاف الموسيقى">🔊</button>
+
+<div class="game-wrapper" id="gameWrapper">
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div class="info">
+        <span class="score-box">🏆 <span id="scoreDisplay">0</span></span>
+        <span class="coins-display">🪙 <span id="coinsDisplay">0</span></span>
+        <span class="hint" id="userDisplay">👤 ضيف</span>
+        <div class="info-buttons">
+            <button class="back-btn" id="backToLevelsBtn">📋 المستويات</button>
+            <button class="restart-btn" id="restartButton">↺ إعادة</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="intro1Section">
+        <div class="fire-container" id="fireContainerIntro1"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="introCharacter1">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="speech-bubble">
+                <span class="speaker">🦅 الغراب الشرير:</span>
+                <span id="introText1">"هاهاهاها! مرحباً أيها البشري! الغراب سيسرق عملاتك المعدنية! 😈"</span>
+            </div>
+            <button class="btn-ok" id="introOk1">موافق 👍</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="intro2Section">
+        <div class="fire-container" id="fireContainerIntro2"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="introCharacter2">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="speech-bubble">
+                <span class="speaker">🦅 الغراب الشرير:</span>
+                <span id="introText2">"إذا بدك تلعب معي، لازم تسجل دخولك أول! 😈"</span>
+            </div>
+            <button class="btn-ok" id="introOk2">موافق 👍</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="intro3Section">
+        <div class="fire-container" id="fireContainerIntro3"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="introCharacter3">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="speech-bubble">
+                <span class="speaker">🦅 الغراب الشرير:</span>
+                <span id="introText3">"وإذا كسبت، بتربح نقاطي! هههه! تعال نتحدى! 😈"</span>
+            </div>
+            <button class="btn-ok" id="introOk3">موافق 👍</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="loginSection">
+        <div class="fire-container" id="fireContainer1"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="loginCharacter">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <h1>🦅 Flappy Crow</h1>
+            <p class="subtitle">سجل دخولك وابدأ المغامرة</p>
+            <button class="btn-google" id="googleLoginBtn">
+                <svg width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                تسجيل الدخول بجوجل
+            </button>
+            <div class="divider">— أو —</div>
+            <button class="btn-guest" id="guestLoginBtn">👤 دخول كضيف</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="startSection">
+        <div class="fire-container" id="fireContainer2"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="startCharacter">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="user-info">
+                <img id="userAvatar" src="" alt="User">
+                <div class="name" id="userName">مرحباً!</div>
+            </div>
+            
+            <button class="btn-start" id="startGameBtn">▶ START</button>
+            <button class="btn-shop" id="shopBtn">🛒 المتجر</button>
+            <button class="btn-logout-small" id="logoutBtn">🚪 تسجيل خروج</button>
+            <div class="save-indicator" id="saveIndicator">💾 تم الحفظ</div>
+        </div>
+    </div>
+
+    <div class="shop-modal hidden" id="shopModal">
+        <div class="shop-header">
+            <h2>🛒 المتجر</h2>
+            <button class="btn-close-shop" id="closeShopBtn">✕ إغلاق</button>
+        </div>
+        <div class="shop-coins">🪙 <span id="shopCoinsDisplay">0</span> عملة</div>
+        <div class="shop-items" id="shopItems"></div>
+    </div>
+
+    <div class="overlay hidden" id="levelsSection">
+        <div class="fire-container" id="fireContainer3"></div>
+        <div class="overlay-content">
+            <div class="character-container">
+                <div class="character evil" id="levelsCharacter">
+                    <svg viewBox="0 0 200 200">
+                        <ellipse cx="100" cy="120" rx="50" ry="55" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle cx="100" cy="70" r="45" fill="#1a1c24" stroke="#333" stroke-width="2"/>
+                        <circle class="eye" cx="78" cy="65" r="11" fill="white"/>
+                        <circle class="eye" cx="122" cy="65" r="11" fill="white"/>
+                        <circle cx="81" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="125" cy="64" r="5" fill="#ff0000"/>
+                        <circle cx="82" cy="63" r="2" fill="#ff3333"/>
+                        <circle cx="126" cy="63" r="2" fill="#ff3333"/>
+                        <path class="eyebrow" d="M60 42 L78 52 L95 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path class="eyebrow" d="M105 42 L122 52 L140 42" stroke="#333" stroke-width="4.5" fill="none"/>
+                        <path d="M82 78 L100 100 L118 78 Z" fill="#e68a2e" stroke="#b85e0e" stroke-width="1.5"/>
+                        <path class="mouth" d="M82 95 L100 85 L118 95" stroke="#b85e0e" stroke-width="2" fill="none"/>
+                        <ellipse class="wing" cx="40" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(-30 40 108)"/>
+                        <ellipse class="wing" cx="160" cy="108" rx="22" ry="28" fill="#2a2d38" transform="rotate(30 160 108)"/>
+                        <rect x="80" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <rect x="112" y="170" width="8" height="15" rx="3" fill="#e68a2e"/>
+                        <path d="M55 140 L30 145 L40 125 Z" fill="#2a2d38"/>
+                        <path d="M145 140 L170 145 L160 125 Z" fill="#2a2d38"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="menu-title">🎯 اختر المستوى</div>
+            <p class="subtitle">كل مستوى له تحدٍ مختلف</p>
+            <div class="level-buttons">
+                <button class="btn-level easy" data-level="easy">🟢 سهل</button>
+                <button class="btn-level medium" data-level="medium">🟡 متوسط</button>
+                <button class="btn-level hard" data-level="hard">🔴 صعب</button>
+            </div>
+            <button class="btn-back" id="backToStartBtn">← العودة للقائمة</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =====================================================
+    // MUSIC PLAYER
+    // =====================================================
+    class MusicPlayer {
+        constructor() {
+            this.ctx = null;
+            this.isPlaying = false;
+            this.interval = null;
+            this.notes = [
+                [523, 0.15], [587, 0.15], [659, 0.15], [784, 0.2],
+                [659, 0.15], [587, 0.15], [523, 0.2],
+                [659, 0.15], [784, 0.15], [880, 0.15], [988, 0.2],
+                [880, 0.15], [784, 0.15], [659, 0.2],
+                [988, 0.15], [880, 0.15], [784, 0.15], [659, 0.2],
+                [784, 0.15], [880, 0.15], [988, 0.15], [1047, 0.3]
+            ];
+            this.currentNote = 0;
+            this.btn = document.getElementById('musicBtn');
+            this.btn.addEventListener('click', () => this.toggle());
+        }
+
+        init() {
+            if (!this.ctx) {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        playNote(freq, duration) {
+            try {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.start(this.ctx.currentTime);
+                osc.stop(this.ctx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        playLoop() {
+            if (!this.isPlaying) return;
+            const note = this.notes[this.currentNote];
+            if (note) {
+                this.playNote(note[0], note[1]);
+            }
+            this.currentNote = (this.currentNote + 1) % this.notes.length;
+        }
+
+        start() {
+            this.init();
+            if (this.isPlaying) return;
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            this.isPlaying = true;
+            this.currentNote = 0;
+            this.btn.textContent = '🔇';
+            this.btn.classList.add('playing');
+            this.interval = setInterval(() => this.playLoop(), 200);
+        }
+
+        stop() {
+            this.isPlaying = false;
+            this.btn.textContent = '🔊';
+            this.btn.classList.remove('playing');
+            if (this.interval) {
+                clearInterval(this.interval);
+                this.interval = null;
+            }
+        }
+
+        toggle() {
+            if (this.isPlaying) {
+                this.stop();
+            } else {
+                this.start();
+            }
+        }
+    }
+
+    const music = new MusicPlayer();
+
+    document.addEventListener('click', () => {
+        if (!music.isPlaying) {
+            music.start();
+        }
+    }, { once: true });
+
+    // =====================================================
+    // BIRD SKINS - 15 طائر بأسعار معقولة (بدون آلاف)
+    // =====================================================
+    const BIRD_SKINS = {
+        crow: {
+            id: 'crow',
+            name: '🦅 الغراب الأسود',
+            price: 0,
+            reward: 1,
+            color: '#1a1c24',
+            eyeColor: '#0a0c14',
+            wingColor: '#2a2d38',
+            beakColor: '#e68a2e'
+        },
+        bluebird: {
+            id: 'bluebird',
+            name: '🐦 العصفور الأزرق',
+            price: 25,
+            reward: 1,
+            color: '#4a7db5',
+            eyeColor: '#1a3a5a',
+            wingColor: '#5a8dc5',
+            beakColor: '#f39c12'
+        },
+        robin: {
+            id: 'robin',
+            name: '🐤 أبو الحناء',
+            price: 50,
+            reward: 1,
+            color: '#c0392b',
+            eyeColor: '#6a1a1a',
+            wingColor: '#d94a3a',
+            beakColor: '#f39c12'
+        },
+        sparrow: {
+            id: 'sparrow',
+            name: '🐦 العصفور الدوري',
+            price: 75,
+            reward: 2,
+            color: '#8d6e3a',
+            eyeColor: '#3a2a1a',
+            wingColor: '#a87e4a',
+            beakColor: '#d4a02a'
+        },
+        parrot: {
+            id: 'parrot',
+            name: '🦜 الببغاء الأخضر',
+            price: 100,
+            reward: 2,
+            color: '#2d8a4e',
+            eyeColor: '#1a4a2a',
+            wingColor: '#3daa5e',
+            beakColor: '#e74c3c'
+        },
+        macaw: {
+            id: 'macaw',
+            name: '🦜 المكاو الأحمر',
+            price: 150,
+            reward: 3,
+            color: '#c0392b',
+            eyeColor: '#4a1a1a',
+            wingColor: '#e74c3c',
+            beakColor: '#2c3e50'
+        },
+        dove: {
+            id: 'dove',
+            name: '🕊️ الحمامة البيضاء',
+            price: 200,
+            reward: 3,
+            color: '#f0f0f0',
+            eyeColor: '#888',
+            wingColor: '#e8e8e8',
+            beakColor: '#f1c40f'
+        },
+        peacock: {
+            id: 'peacock',
+            name: '🦚 الطاووس',
+            price: 300,
+            reward: 4,
+            color: '#1a5a7a',
+            eyeColor: '#0a2a3a',
+            wingColor: '#2a8aaa',
+            beakColor: '#f1c40f'
+        },
+        cardinal: {
+            id: 'cardinal',
+            name: '🐦 الكاردينال الأحمر',
+            price: 400,
+            reward: 5,
+            color: '#cc2233',
+            eyeColor: '#4a0a0a',
+            wingColor: '#ee3344',
+            beakColor: '#ff6b00'
+        },
+        firebird: {
+            id: 'firebird',
+            name: '🔥 طائر النار',
+            price: 500,
+            reward: 6,
+            color: '#e74c3c',
+            eyeColor: '#7a1a1a',
+            wingColor: '#f39c12',
+            beakColor: '#f1c40f'
+        },
+        golden: {
+            id: 'golden',
+            name: '⭐ الطائر الذهبي',
+            price: 700,
+            reward: 8,
+            color: '#f1c40f',
+            eyeColor: '#7a5a0a',
+            wingColor: '#f39c12',
+            beakColor: '#e67e22'
+        },
+        phoenix: {
+            id: 'phoenix',
+            name: '🔥 العنقاء الخالدة',
+            price: 1000,
+            reward: 10,
+            color: '#ff6b35',
+            eyeColor: '#5a1a0a',
+            wingColor: '#ff8c5a',
+            beakColor: '#ffd700'
+        },
+        dragon: {
+            id: 'dragon',
+            name: '🐉 التنين الأسطوري',
+            price: 1500,
+            reward: 12,
+            color: '#2d1b4e',
+            eyeColor: '#ff0000',
+            wingColor: '#4a2a7a',
+            beakColor: '#ff6b00'
+        },
+        cosmic: {
+            id: 'cosmic',
+            name: '🌌 الطائر الكوني',
+            price: 2500,
+            reward: 15,
+            color: '#0a0a2a',
+            eyeColor: '#00ffcc',
+            wingColor: '#1a1a5a',
+            beakColor: '#ff00ff'
+        },
+        void: {
+            id: 'void',
+            name: '🖤 طائر الفراغ',
+            price: 5000,
+            reward: 20,
+            color: '#0a0a0a',
+            eyeColor: '#ff00ff',
+            wingColor: '#1a0a1a',
+            beakColor: '#ff0088'
+        }
+    };
+
+    // =====================================================
+    // SOUND EFFECTS
+    // =====================================================
+    class SoundEffects {
+        constructor() {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.enabled = true;
+        }
+
+        play(type) {
+            if (!this.enabled) return;
+            try {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                switch(type) {
+                    case 'jump':
+                        osc.frequency.setValueAtTime(500, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.1);
+                        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.1);
+                        break;
+                        
+                    case 'score':
+                        osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.15);
+                        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.15);
+                        break;
+                        
+                    case 'gameover':
+                        osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.4);
+                        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.4);
+                        break;
+                        
+                    case 'click':
+                        osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.05);
+                        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.05);
+                        break;
+                        
+                    case 'start':
+                        osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.2);
+                        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.2);
+                        break;
+
+                    case 'evil_laugh':
+                        const notes = [350, 300, 250, 200, 180, 150];
+                        notes.forEach((freq, i) => {
+                            const o = this.ctx.createOscillator();
+                            const g = this.ctx.createGain();
+                            o.connect(g);
+                            g.connect(this.ctx.destination);
+                            o.type = 'sawtooth';
+                            o.frequency.setValueAtTime(freq, this.ctx.currentTime + i * 0.12);
+                            g.gain.setValueAtTime(0.08, this.ctx.currentTime + i * 0.12);
+                            g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.12 + 0.2);
+                            o.start(this.ctx.currentTime + i * 0.12);
+                            o.stop(this.ctx.currentTime + i * 0.12 + 0.2);
+                        });
+                        setTimeout(() => {
+                            const osc2 = this.ctx.createOscillator();
+                            const gain2 = this.ctx.createGain();
+                            osc2.connect(gain2);
+                            gain2.connect(this.ctx.destination);
+                            osc2.type = 'square';
+                            osc2.frequency.setValueAtTime(800, this.ctx.currentTime);
+                            gain2.gain.setValueAtTime(0.04, this.ctx.currentTime);
+                            gain2.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
+                            osc2.start(this.ctx.currentTime);
+                            osc2.stop(this.ctx.currentTime + 0.3);
+                        }, 100);
+                        break;
+
+                    case 'buy':
+                        osc.frequency.setValueAtTime(500, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(1000, this.ctx.currentTime + 0.2);
+                        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.2);
+                        break;
+                }
+            } catch(e) {}
+        }
+    }
+
+    const sound = new SoundEffects();
+
+    // =====================================================
+    // FIRE BACKGROUND
+    // =====================================================
+    function createFire(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = '';
+        const particles = 80;
+        for (let i = 0; i < particles; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'fire-particle';
+            const left = Math.random() * 100;
+            const duration = 2 + Math.random() * 3;
+            const delay = Math.random() * 3;
+            const size = 3 + Math.random() * 6;
+            particle.style.left = left + '%';
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.animationDuration = duration + 's';
+            particle.style.animationDelay = delay + 's';
+            container.appendChild(particle);
+        }
+    }
+
+    createFire('fireContainerIntro1');
+    createFire('fireContainerIntro2');
+    createFire('fireContainerIntro3');
+    createFire('fireContainer1');
+    createFire('fireContainer2');
+    createFire('fireContainer3');
+
+    // =====================================================
+    // FIREBASE CONFIG
+    // =====================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyB4duOEgf8VPrA4dnmjMxoujjQluYxjbsQ",
+        authDomain: "flapy-fer.firebaseapp.com",
+        projectId: "flapy-fer",
+        storageBucket: "flapy-fer.firebasestorage.app",
+        messagingSenderId: "1010638552444",
+        appId: "1:1010638552444:web:c2a791108099d8c6dc78f9",
+        measurementId: "G-7NWP46GZGG"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // =====================================================
+    // DOM ELEMENTS
+    // =====================================================
+    const intro1Section = document.getElementById('intro1Section');
+    const intro2Section = document.getElementById('intro2Section');
+    const intro3Section = document.getElementById('intro3Section');
+    const loginSection = document.getElementById('loginSection');
+    const startSection = document.getElementById('startSection');
+    const levelsSection = document.getElementById('levelsSection');
+    const shopModal = document.getElementById('shopModal');
+
+    const introOk1 = document.getElementById('introOk1');
+    const introOk2 = document.getElementById('introOk2');
+    const introOk3 = document.getElementById('introOk3');
+
+    const userName = document.getElementById('userName');
+    const userAvatar = document.getElementById('userAvatar');
+    const userDisplay = document.getElementById('userDisplay');
+    const googleLoginBtn = document.getElementById('googleLoginBtn');
+    const guestLoginBtn = document.getElementById('guestLoginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const backToStartBtn = document.getElementById('backToStartBtn');
+    const backToLevelsBtn = document.getElementById('backToLevelsBtn');
+    const levelButtons = document.querySelectorAll('.btn-level');
+    const shopBtn = document.getElementById('shopBtn');
+    const closeShopBtn = document.getElementById('closeShopBtn');
+    const shopItems = document.getElementById('shopItems');
+    const coinsDisplay = document.getElementById('coinsDisplay');
+    const shopCoinsDisplay = document.getElementById('shopCoinsDisplay');
+    const saveIndicator = document.getElementById('saveIndicator');
+
+    // =====================================================
+    // GAME VARIABLES
+    // =====================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreSpan = document.getElementById('scoreDisplay');
+
+    let currentUser = null;
+    let isGuest = false;
+    let selectedLevel = 'easy';
+    let gameRunning = false;
+    let gameOver = false;
+    let gameStarted = false;
+    let frameId = null;
+    let coins = 0;
+    let selectedSkin = 'crow';
+    let ownedSkins = ['crow'];
+    let saveTimeout = null;
+
+    // =====================================================
+    // LEVEL CONFIGURATIONS
+    // =====================================================
+    const LEVELS = {
+        easy: {
+            gravity: 0.25,
+            jumpForce: -6.0,
+            pipeSpeed: 2.0,
+            pipeGap: 170,
+            pipeSpacing: 260,
+            maxSpeed: 4.0,
+            label: '🟢 سهل'
+        },
+        medium: {
+            gravity: 0.35,
+            jumpForce: -6.5,
+            pipeSpeed: 2.6,
+            pipeGap: 150,
+            pipeSpacing: 230,
+            maxSpeed: 5.2,
+            label: '🟡 متوسط'
+        },
+        hard: {
+            gravity: 0.45,
+            jumpForce: -7.0,
+            pipeSpeed: 3.2,
+            pipeGap: 130,
+            pipeSpacing: 200,
+            maxSpeed: 6.5,
+            label: '🔴 صعب'
+        }
+    };
+
+    let config = LEVELS.easy;
+    let bird = { x: 65, y: 280, radius: 14, vy: 0 };
+    let pipes = [];
+    let score = 0;
+    let pipeSpeed = config.pipeSpeed;
+    let wingAngle = 0;
+    let wingDirection = 1;
+    const GROUND_Y = 550;
+    const PIPE_WIDTH = 55;
+    let coinsEarnedThisRound = 0;
+
+    let skinColors = BIRD_SKINS.crow;
+    const COIN_MULTIPLIER = 15000; // كل نقطة × 15000 عملة
+
+    // =====================================================
+    // FIRESTORE FUNCTIONS
+    // =====================================================
+    async function saveProgress() {
+        if (!currentUser || isGuest) return;
+        
+        try {
+            await db.collection('players').doc(currentUser.uid).set({
+                coins: coins,
+                ownedSkins: ownedSkins,
+                selectedSkin: selectedSkin,
+                lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            
+            if (saveIndicator) {
+                saveIndicator.textContent = '💾 تم الحفظ ✓';
+                saveIndicator.style.color = '#2ecc71';
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    saveIndicator.textContent = '💾 تم الحفظ';
+                }, 2000);
+            }
+        } catch (error) {
+            console.error('Error saving progress:', error);
+        }
+    }
+
+    async function loadProgress(user) {
+        if (!user || isGuest) return false;
+        
+        try {
+            const doc = await db.collection('players').doc(user.uid).get();
+            if (doc.exists) {
+                const data = doc.data();
+                coins = data.coins || 0;
+                ownedSkins = data.ownedSkins || ['crow'];
+                selectedSkin = data.selectedSkin || 'crow';
+                
+                if (selectedSkin && BIRD_SKINS[selectedSkin]) {
+                    skinColors = BIRD_SKINS[selectedSkin];
+                }
+                
+                updateCoinsDisplay();
+                renderShop();
+                return true;
+            } else {
+                await saveProgress();
+                return true;
+            }
+        } catch (error) {
+            console.error('Error loading progress:', error);
+            return false;
+        }
+    }
+
+    // =====================================================
+    // SHOP FUNCTIONS
+    // =====================================================
+    function renderShop() {
+        if (!shopItems) return;
+        shopItems.innerHTML = '';
+        
+        const skins = Object.values(BIRD_SKINS);
+        skins.forEach(skin => {
+            const item = document.createElement('div');
+            item.className = 'shop-item';
+            
+            const preview = document.createElement('div');
+            preview.className = 'bird-preview';
+            preview.innerHTML = createBirdSVG(skin);
+            
+            const name = document.createElement('span');
+            name.className = 'bird-name';
+            name.textContent = skin.name;
+            
+            const reward = document.createElement('span');
+            reward.className = 'bird-reward';
+            reward.textContent = `+${skin.reward * COIN_MULTIPLIER} 🪙`;
+            
+            const price = document.createElement('span');
+            price.className = 'bird-price';
+            price.textContent = skin.price === 0 ? '🆓' : `🪙${skin.price}`;
+            
+            const btn = document.createElement('button');
+            btn.className = 'btn-buy';
+            
+            if (ownedSkins.includes(skin.id)) {
+                if (selectedSkin === skin.id) {
+                    btn.textContent = 'مختار';
+                    btn.classList.add('selected');
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = 'اختيار';
+                    btn.classList.add('owned');
+                    btn.onclick = () => selectSkin(skin.id);
+                }
+            } else {
+                btn.textContent = `شراء`;
+                btn.onclick = () => buySkin(skin.id);
+                if (coins < skin.price) {
+                    btn.disabled = true;
+                }
+            }
+            
+            item.appendChild(preview);
+            item.appendChild(name);
+            item.appendChild(reward);
+            item.appendChild(price);
+            item.appendChild(btn);
+            shopItems.appendChild(item);
+        });
+    }
+
+    function createBirdSVG(skin) {
+        return `<svg viewBox="0 0 200 200">
+            <ellipse cx="100" cy="120" rx="50" ry="55" fill="${skin.color}" stroke="#333" stroke-width="2"/>
+            <circle cx="100" cy="70" r="45" fill="${skin.color}" stroke="#333" stroke-width="2"/>
+            <circle class="eye" cx="80" cy="65" r="12" fill="white"/>
+            <circle class="eye" cx="120" cy="65" r="12" fill="white"/>
+            <circle cx="83" cy="63" r="6" fill="${skin.eyeColor}"/>
+            <circle cx="123" cy="63" r="6" fill="${skin.eyeColor}"/>
+            <circle cx="85" cy="61" r="2.5" fill="white"/>
+            <circle cx="125" cy="61" r="2.5" fill="white"/>
+            <path class="eyebrow" d="M65 45 Q80 35 95 45" stroke="#333" stroke-width="4" fill="none"/>
+            <path class="eyebrow" d="M105 45 Q120 35 135 45" stroke="#333" stroke-width="4" fill="none"/>
+            <path d="M85 80 L100 95 L115 80 Z" fill="${skin.beakColor}" stroke="#b85e0e" stroke-width="1.5"/>
+            <path class="mouth" d="M90 90 Q100 98 110 90" stroke="#333" stroke-width="2.5" fill="none"/>
+            <ellipse class="wing" cx="45" cy="110" rx="18" ry="30" fill="${skin.wingColor}" transform="rotate(-20 45 110)"/>
+            <ellipse class="wing" cx="155" cy="110" rx="18" ry="30" fill="${skin.wingColor}" transform="rotate(20 155 110)"/>
+            <rect x="80" y="170" width="8" height="15" rx="3" fill="${skin.beakColor}"/>
+            <rect x="112" y="170" width="8" height="15" rx="3" fill="${skin.beakColor}"/>
+            <path d="M60 140 L40 150 L45 130 Z" fill="${skin.wingColor}"/>
+            <path d="M140 140 L160 150 L155 130 Z" fill="${skin.wingColor}"/>
+        </svg>`;
+    }
+
+    function buySkin(skinId) {
+        const skin = BIRD_SKINS[skinId];
+        if (!skin) return;
+        if (ownedSkins.includes(skinId)) return;
+        if (coins < skin.price) {
+            alert('🪙 عملاتك غير كافية! العب أكثر لجمع العملات.');
+            return;
+        }
+        
+        coins -= skin.price;
+        ownedSkins.push(skinId);
+        sound.play('buy');
+        updateCoinsDisplay();
+        renderShop();
+        
+        if (currentUser && !isGuest) {
+            saveProgress();
+        }
+    }
+
+    function selectSkin(skinId) {
+        if (!ownedSkins.includes(skinId)) return;
+        selectedSkin = skinId;
+        skinColors = BIRD_SKINS[skinId];
+        renderShop();
+        
+        if (currentUser && !isGuest) {
+            saveProgress();
+        }
+    }
+
+    function updateCoinsDisplay() {
+        if (coinsDisplay) {
+            coinsDisplay.textContent = coins;
+        }
+        if (shopCoinsDisplay) {
+            shopCoinsDisplay.textContent = coins;
+        }
+    }
+
+    // =====================================================
+    // UI FUNCTIONS
+    // =====================================================
+    function showIntro1() {
+        intro1Section.classList.remove('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('evil_laugh');
+    }
+
+    function showIntro2() {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.remove('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('click');
+    }
+
+    function showIntro3() {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.remove('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('click');
+    }
+
+    function showLogin() {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.remove('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('click');
+    }
+
+    function showStartMenu(user) {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.remove('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('evil_laugh');
+        
+        if (user) {
+            userName.textContent = user.displayName || 'مستخدم';
+            userAvatar.src = user.photoURL || 'https://ui-avatars.com/api/?name=User&background=6a4c9c&color=fff';
+            userDisplay.textContent = `👤 ${user.displayName || 'مستخدم'}`;
+        } else {
+            userName.textContent = 'ضيف';
+            userAvatar.src = 'https://ui-avatars.com/api/?name=Guest&background=6a4c9c&color=fff';
+            userDisplay.textContent = '👤 ضيف';
+        }
+        
+        if (user && !isGuest) {
+            loadProgress(user).then(() => {
+                renderShop();
+                updateCoinsDisplay();
+            });
+        } else {
+            renderShop();
+            updateCoinsDisplay();
+        }
+    }
+
+    function showLevels() {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.remove('hidden');
+        shopModal.classList.add('hidden');
+        sound.play('click');
+        if (gameRunning) {
+            gameRunning = false;
+            if (frameId) cancelAnimationFrame(frameId);
+        }
+    }
+
+    function hideAllOverlays() {
+        intro1Section.classList.add('hidden');
+        intro2Section.classList.add('hidden');
+        intro3Section.classList.add('hidden');
+        loginSection.classList.add('hidden');
+        startSection.classList.add('hidden');
+        levelsSection.classList.add('hidden');
+        shopModal.classList.add('hidden');
+    }
+
+    // =====================================================
+    // NAVIGATION - INTRO FLOW
+    // =====================================================
+    introOk1.addEventListener('click', () => {
+        showIntro2();
+    });
+
+    introOk2.addEventListener('click', () => {
+        showIntro3();
+    });
+
+    introOk3.addEventListener('click', () => {
+        showLogin();
+    });
+
+    // =====================================================
+    // SHOP MODAL
+    // =====================================================
+    shopBtn.addEventListener('click', () => {
+        shopModal.classList.remove('hidden');
+        renderShop();
+        updateCoinsDisplay();
+        sound.play('click');
+    });
+
+    closeShopBtn.addEventListener('click', () => {
+        shopModal.classList.add('hidden');
+        sound.play('click');
+    });
+
+    shopModal.addEventListener('click', (e) => {
+        if (e.target === shopModal) {
+            shopModal.classList.add('hidden');
+        }
+    });
+
+    // =====================================================
+    // AUTH FUNCTIONS
+    // =====================================================
+    googleLoginBtn.addEventListener('click', async () => {
+        sound.play('click');
+        try {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            const result = await auth.signInWithPopup(provider);
+            currentUser = result.user;
+            isGuest = false;
+            sound.play('start');
+            showStartMenu(currentUser);
+        } catch (error) {
+            console.error('Google login error:', error);
+            alert('حدث خطأ في تسجيل الدخول: ' + error.message);
+        }
+    });
+
+    guestLoginBtn.addEventListener('click', () => {
+        sound.play('click');
+        currentUser = { displayName: 'ضيف', photoURL: null };
+        isGuest = true;
+        sound.play('start');
+        coins = 0;
+        ownedSkins = ['crow'];
+        selectedSkin = 'crow';
+        skinColors = BIRD_SKINS.crow;
+        updateCoinsDisplay();
+        showStartMenu(currentUser);
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+        sound.play('click');
+        if (currentUser && !isGuest) {
+            await saveProgress();
+        }
+        auth.signOut();
+        currentUser = null;
+        isGuest = false;
+        showLogin();
+        if (gameRunning) {
+            gameRunning = false;
+            if (frameId) cancelAnimationFrame(frameId);
+        }
+    });
+
+    auth.onAuthStateChanged(async (user) => {
+        if (user) {
+            currentUser = user;
+            isGuest = false;
+            if (loginSection.classList.contains('hidden') === false || 
+                intro1Section.classList.contains('hidden') === false) {
+                showStartMenu(user);
+            }
+        } else if (!isGuest) {
+            if (intro1Section.classList.contains('hidden') === false ||
+                intro2Section.classList.contains('hidden') === false ||
+                intro3Section.classList.contains('hidden') === false) {
+            } else {
+                showLogin();
+            }
+        }
+    });
+
+    // =====================================================
+    // NAVIGATION
+    // =====================================================
+    startGameBtn.addEventListener('click', () => {
+        sound.play('click');
+        showLevels();
+    });
+
+    backToStartBtn.addEventListener('click', () => {
+        sound.play('click');
+        showStartMenu(currentUser);
+    });
+
+    backToLevelsBtn.addEventListener('click', () => {
+        sound.play('click');
+        if (gameRunning) {
+            gameRunning = false;
+            if (frameId) cancelAnimationFrame(frameId);
+        }
+        showLevels();
+    });
+
+    // =====================================================
+    // LEVEL SELECTION
+    // =====================================================
+    levelButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            sound.play('click');
+            const level = btn.dataset.level;
+            selectedLevel = level;
+            config = LEVELS[level];
+            hideAllOverlays();
+            sound.play('start');
+            startGame();
+        });
+    });
+
+    // =====================================================
+    // GAME FUNCTIONS
+    // =====================================================
+    function generatePipe() {
+        const minHeight = 60;
+        const maxHeight = GROUND_Y - config.pipeGap - 60;
+        const topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+        return {
+            x: canvas.width + 20,
+            topHeight: topHeight,
+            bottomY: topHeight + config.pipeGap,
+            scored: false,
+            speed: pipeSpeed
+        };
+    }
+
+    function resetGame() {
+        bird = { x: 65, y: 280, radius: 14, vy: 0 };
+        pipes = [];
+        score = 0;
+        gameOver = false;
+        gameStarted = false;
+        pipeSpeed = config.pipeSpeed;
+        wingAngle = 0;
+        coinsEarnedThisRound = 0;
+        scoreSpan.textContent = '0';
+        for (let i = 0; i < 3; i++) {
+            const p = generatePipe();
+            p.x = canvas.width + 80 + i * config.pipeSpacing;
+            pipes.push(p);
+        }
+    }
+
+    function startGame() {
+        resetGame();
+        gameRunning = true;
+        gameStarted = true;
+        bird.vy = config.jumpForce;
+        if (frameId) cancelAnimationFrame(frameId);
+        gameLoop();
+    }
+
+    function incrementScore() {
+        score++;
+        scoreSpan.textContent = score;
+        
+        const reward = BIRD_SKINS[selectedSkin]?.reward || 1;
+        const coinsEarned = reward * COIN_MULTIPLIER;
+        coins += coinsEarned;
+        coinsEarnedThisRound += coinsEarned;
+        updateCoinsDisplay();
+        
+        if (currentUser && !isGuest) {
+            saveProgress();
+        }
+        
+        sound.play('score');
+        if (score % 5 === 0 && pipeSpeed < config.maxSpeed) {
+            pipeSpeed += 0.2;
+        }
+    }
+
+    function updateBird() {
+        if (!gameStarted || gameOver || !gameRunning) return;
+        bird.vy += config.gravity;
+        bird.y += bird.vy;
+
+        if (bird.y + bird.radius > GROUND_Y) {
+            bird.y = GROUND_Y - bird.radius;
+            gameOver = true;
+            gameStarted = false;
+            sound.play('gameover');
+        }
+        if (bird.y - bird.radius < 0) {
+            bird.y = bird.radius;
+            bird.vy = 0;
+        }
+
+        wingAngle += 0.15 * wingDirection;
+        if (wingAngle > 0.8 || wingAngle < -0.8) wingDirection *= -1;
+    }
+
+    function updatePipes() {
+        if (!gameStarted || gameOver || !gameRunning) return;
+
+        for (let i = pipes.length - 1; i >= 0; i--) {
+            const p = pipes[i];
+            p.x -= p.speed || pipeSpeed;
+
+            if (p.x + PIPE_WIDTH < 0) {
+                pipes.splice(i, 1);
+                continue;
+            }
+
+            if (!p.scored && p.x + PIPE_WIDTH < bird.x - bird.radius) {
+                p.scored = true;
+                incrementScore();
+            }
+
+            const birdLeft = bird.x - bird.radius;
+            const birdRight = bird.x + bird.radius;
+            const birdTop = bird.y - bird.radius;
+            const birdBottom = bird.y + bird.radius;
+
+            const pipeLeft = p.x;
+            const pipeRight = p.x + PIPE_WIDTH;
+            const topPipeBottom = p.topHeight;
+            const bottomPipeTop = p.bottomY;
+
+            if (birdRight > pipeLeft && birdLeft < pipeRight) {
+                if (birdTop < topPipeBottom || birdBottom > bottomPipeTop) {
+                    gameOver = true;
+                    gameStarted = false;
+                    sound.play('gameover');
+                    break;
+                }
+            }
+        }
+
+        if (pipes.length > 0) {
+            const lastPipe = pipes[pipes.length - 1];
+            if (lastPipe.x < canvas.width - config.pipeSpacing) {
+                const newPipe = generatePipe();
+                newPipe.speed = pipeSpeed;
+                pipes.push(newPipe);
+            }
+        } else {
+            const newPipe = generatePipe();
+            newPipe.speed = pipeSpeed;
+            pipes.push(newPipe);
+        }
+    }
+
+    // =====================================================
+    // DRAWING FUNCTIONS
+    // =====================================================
+    function drawBird(rotation) {
+        const bx = bird.x, by = bird.y, r = bird.radius;
+        const colors = skinColors;
+        
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(rotation);
+        ctx.shadowColor = 'rgba(255,100,0,0.6)';
+        ctx.shadowBlur = 20;
+
+        const gradBird = ctx.createRadialGradient(-4, -4, 4, 0, 0, r+3);
+        gradBird.addColorStop(0, colors.color);
+        gradBird.addColorStop(0.5, colors.color);
+        gradBird.addColorStop(1, colors.color);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r-2, 0, 0, Math.PI*2);
+        ctx.fillStyle = gradBird;
+        ctx.fill();
+
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = colors.wingColor;
+        ctx.beginPath();
+        ctx.ellipse(-6, -2 + wingAngle * 4, 12, 6 + wingAngle * 2, -0.3 + wingAngle * 0.2, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = colors.wingColor;
+        for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.ellipse(-10 - i*2, -4 + wingAngle * 5 + i*2, 4, 2 + wingAngle, 0.2, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        ctx.fillStyle = colors.wingColor;
+        ctx.beginPath();
+        ctx.ellipse(6, -2 - wingAngle * 4, 13, 7 - wingAngle * 2, 0.3 - wingAngle * 0.2, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = colors.wingColor;
+        for (let i = 0; i < 5; i++) {
+            ctx.beginPath();
+            ctx.ellipse(10 + i*2, -4 - wingAngle * 5 + i*2, 5, 2 - wingAngle, -0.2, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        ctx.fillStyle = colors.wingColor;
+        ctx.beginPath();
+        ctx.moveTo(-r+2, 4);
+        ctx.lineTo(-r-6, 8 + wingAngle * 2);
+        ctx.lineTo(-r-4, 2 + wingAngle);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-r+2, 0);
+        ctx.lineTo(-r-8, 2 - wingAngle * 2);
+        ctx.lineTo(-r-4, -2 - wingAngle);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#b85e0e';
+        ctx.fillStyle = colors.beakColor;
+        ctx.beginPath();
+        ctx.moveTo(r+1, 0);
+        ctx.lineTo(r+12, 2);
+        ctx.lineTo(r+1, 6);
+        ctx.closePath();
+        ctx.fill();
+        
+        ctx.fillStyle = colors.beakColor;
+        ctx.beginPath();
+        ctx.moveTo(r+1, 1);
+        ctx.lineTo(r+10, 2.5);
+        ctx.lineTo(r+1, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#b85e0e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(r+2, 1.5);
+        ctx.lineTo(r+9, 2.5);
+        ctx.stroke();
+
+        ctx.shadowBlur = 4;
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.fillStyle = '#f0f2f5';
+        ctx.beginPath();
+        ctx.arc(5, -3, 5, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = colors.eyeColor;
+        ctx.beginPath();
+        ctx.arc(7, -5, 2.8, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath();
+        ctx.arc(8, -6, 1.2, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.strokeStyle = colors.eyeColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(2, -8);
+        ctx.lineTo(10, -10);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = colors.color;
+        ctx.beginPath();
+        ctx.moveTo(-2, -r+2);
+        ctx.lineTo(-6, -r-6);
+        ctx.lineTo(0, -r-4);
+        ctx.lineTo(4, -r-8);
+        ctx.lineTo(6, -r-2);
+        ctx.closePath();
+        ctx.fill();
+        
+        ctx.fillStyle = colors.color;
+        ctx.beginPath();
+        ctx.moveTo(-1, -r+1);
+        ctx.lineTo(-4, -r-4);
+        ctx.lineTo(1, -r-3);
+        ctx.lineTo(3, -r-6);
+        ctx.lineTo(5, -r-1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+        ctx.shadowBlur = 0;
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#ff4500');
+        grad.addColorStop(0.3, '#ff6b35');
+        grad.addColorStop(0.6, '#cc3300');
+        grad.addColorStop(0.8, '#8b0000');
+        grad.addColorStop(1, '#2a0000');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const time = Date.now() / 1000;
+        for (let i = 0; i < 30; i++) {
+            const x = (i * 13 + Math.sin(time + i) * 20) % canvas.width;
+            const y = (i * 7 + Math.cos(time * 0.5 + i * 2) * 30 + 100) % canvas.height;
+            const size = 3 + Math.sin(time + i) * 2;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            const alpha = 0.3 + Math.sin(time + i * 0.5) * 0.2;
+            ctx.fillStyle = `rgba(255, 200, 50, ${alpha})`;
+            ctx.fill();
+        }
+
+        for (let i = 0; i < 20; i++) {
+            const x = (i * 17 + Math.cos(time * 0.7 + i * 1.5) * 40) % canvas.width;
+            const y = (i * 11 + Math.sin(time * 0.3 + i * 1.2) * 20 + 150) % canvas.height;
+            const size = 2 + Math.sin(time * 2 + i) * 1.5;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            const alpha = 0.2 + Math.sin(time * 0.8 + i * 0.7) * 0.15;
+            ctx.fillStyle = `rgba(255, 100, 0, ${alpha})`;
+            ctx.fill();
+        }
+
+        ctx.fillStyle = '#4a3a2a';
+        ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+        ctx.fillStyle = '#3a2a1a';
+        ctx.fillRect(0, GROUND_Y, canvas.width, 6);
+        
+        for (let i = 0; i < canvas.width; i += 8) {
+            const h = 4 + Math.sin(i * 0.3 + Date.now() / 1000) * 2;
+            ctx.fillStyle = i % 16 < 8 ? '#5a4a3a' : '#4a3a2a';
+            ctx.fillRect(i, GROUND_Y - h + 2, 3, h);
+        }
+
+        for (let p of pipes) {
+            ctx.shadowColor = 'rgba(255,100,0,0.2)';
+            ctx.shadowBlur = 15;
+            
+            const gradTop = ctx.createLinearGradient(p.x, 0, p.x + PIPE_WIDTH, 0);
+            gradTop.addColorStop(0, '#8a92a0');
+            gradTop.addColorStop(0.2, '#c8d0dc');
+            gradTop.addColorStop(0.5, '#e8eef5');
+            gradTop.addColorStop(0.8, '#b8c0cc');
+            gradTop.addColorStop(1, '#7a828e');
+            ctx.fillStyle = gradTop;
+            ctx.fillRect(p.x, 0, PIPE_WIDTH, p.topHeight);
+            
+            ctx.fillStyle = '#d8e0e8';
+            ctx.fillRect(p.x - 4, p.topHeight - 16, PIPE_WIDTH + 8, 16);
+            ctx.fillStyle = '#b0b8c4';
+            ctx.fillRect(p.x - 2, p.topHeight - 12, PIPE_WIDTH + 4, 8);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(p.x + 8, p.topHeight - 10, 4, 8);
+            ctx.fillRect(p.x + 35, p.topHeight - 8, 3, 6);
+
+            const gradBottom = ctx.createLinearGradient(p.x, 0, p.x + PIPE_WIDTH, 0);
+            gradBottom.addColorStop(0, '#8a92a0');
+            gradBottom.addColorStop(0.2, '#c8d0dc');
+            gradBottom.addColorStop(0.5, '#e8eef5');
+            gradBottom.addColorStop(0.8, '#b8bcc8');
+            gradBottom.addColorStop(1, '#7a828e');
+            ctx.fillStyle = gradBottom;
+            ctx.fillRect(p.x, p.bottomY, PIPE_WIDTH, canvas.height - p.bottomY);
+            
+            ctx.fillStyle = '#d8e0e8';
+            ctx.fillRect(p.x - 4, p.bottomY, PIPE_WIDTH + 8, 16);
+            ctx.fillStyle = '#b0b8c4';
+            ctx.fillRect(p.x - 2, p.bottomY + 4, PIPE_WIDTH + 4, 8);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(p.x + 8, p.bottomY + 4, 4, 8);
+            ctx.fillRect(p.x + 35, p.bottomY + 6, 3, 6);
+        }
+
+        ctx.shadowBlur = 0;
+        const rotation = Math.min(Math.max(bird.vy * 0.04, -0.8), 0.8);
+        drawBird(rotation);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`المستوى: ${config.label}`, 10, 25);
+        ctx.fillText(`🪙 ${coins}`, 10, 45);
+        ctx.fillText(`+${BIRD_SKINS[selectedSkin]?.reward || 1}x15000 🪙`, 10, 65);
+
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(50, 180, 300, 110);
+            ctx.fillStyle = '#ffd6d6';
+            ctx.font = 'bold 40px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('💀 انتهى', canvas.width/2, 240);
+            ctx.font = '18px sans-serif';
+            ctx.fillStyle = '#f0e6d0';
+            ctx.fillText(`النقاط: ${score}`, canvas.width/2, 275);
+            ctx.fillStyle = '#b0c8e0';
+            ctx.fillText('اضغط "إعادة" للمحاولة', canvas.width/2, 300);
+        }
+    }
+
+    function gameLoop() {
+        updateBird();
+        updatePipes();
+        draw();
+        if (gameRunning) {
+            frameId = requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function jump() {
+        if (gameOver) {
+            resetGame();
+            gameStarted = true;
+            bird.vy = config.jumpForce;
+            sound.play('jump');
+            return;
+        }
+        if (!gameStarted) {
+            gameStarted = true;
+            bird.vy = config.jumpForce;
+            sound.play('jump');
+            return;
+        }
+        bird.vy = config.jumpForce;
+        wingAngle = 0.6;
+        sound.play('jump');
+    }
+
+    // =====================================================
+    // EVENT LISTENERS
+    // =====================================================
+    canvas.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (gameRunning && !gameOver) jump();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.key === ' ') {
+            e.preventDefault();
+            if (gameRunning && !gameOver) jump();
+        }
+    });
+
+    document.getElementById('restartButton').addEventListener('click', () => {
+        sound.play('click');
+        if (gameRunning) {
+            resetGame();
+            gameStarted = true;
+            bird.vy = config.jumpForce;
+        }
+    });
+
+    // =====================================================
+    // INITIALIZATION
+    // =====================================================
+    showIntro1();
+    resetGame();
+    updateCoinsDisplay();
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
